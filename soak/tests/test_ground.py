@@ -188,7 +188,10 @@ def _sample():
 
 def test_telemetry_decodes_what_the_satellites_serializer_wrote():
     t = telemetry.decode(_sample())
-    assert t["timestamp"] == 1_800_000_000 and t["boot_timestamp"] == 1_799_990_000
+    if any(name == "timestamp" for name, *_ in telemetry.layout()):  # radio-task sends them in the packet header
+        assert t["timestamp"] == 1_800_000_000 and t["boot_timestamp"] == 1_799_990_000
+    else:
+        assert telemetry.decode(_sample(), 1_800_000_000, 1_799_990_000)["timestamp"] == 1_800_000_000
     assert t["magnetometer.raw_readings"] == [0, -123456, 0]
     assert t["magnetometer.gain_adjusted_readings"][2] == -45.5
     assert t["photodiode.raw_readings"][-1] == 4095
@@ -379,10 +382,10 @@ class FakeSatellite:
         self.thread = threading.Thread(target=self.run, daemon=True)
         self.thread.start()
 
-    def send(self, vc_name, apid, data):
+    def send(self, vc_name, apid, data, timestamp=0):
         self.seq += 1
         frame = ccsds.wrap(VC[vc_name], apid, data, self.seq, packet_type=C["SPP_PACKET_TYPE_REPORTING"],
-                           callsign=ccsds.satellite_callsign())
+                           callsign=ccsds.satellite_callsign(), timestamp=timestamp)
         self.radio.send(frame)
 
     def pusp(self, name):
@@ -392,7 +395,8 @@ class FakeSatellite:
         tel = dict(self.tel)
         if tel["utc_offset"] is not None:
             tel["timestamp"] = int(time.time() + tel["utc_offset"])
-        self.send("RADIO_STREAM_TELEMETRY", C["CCSDS_APID_TELEMETRY"], telemetry.encode(tel))
+        # The satellite's time goes in the packet header as well (the only place radio-task sends it)
+        self.send("RADIO_STREAM_TELEMETRY", C["CCSDS_APID_TELEMETRY"], telemetry.encode(tel), tel["timestamp"])
 
     def enter(self, state, retry=False):
         self.state = state

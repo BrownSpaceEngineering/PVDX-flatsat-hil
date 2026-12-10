@@ -71,7 +71,6 @@ warning_allowlist = [
 [monitors.max_state_s]
 # Longest stay in each state (names from src/states.h); others use default_max_state_s
 STATE_IDLE = 60
-STATE_FAKE_HEARTBEAT = 20
 STATE_PEROVSKITE_CAPTURE = 330
 
 [runner]

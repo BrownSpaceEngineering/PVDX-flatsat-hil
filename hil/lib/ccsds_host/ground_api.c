@@ -315,9 +315,14 @@ typedef struct {
     {#path, offsetof(tel_downlink_t, path), sizeof(TEL_MEMBER(path)[0]),                                               \
      (uint16_t)(sizeof(TEL_MEMBER(path)) / sizeof(TEL_MEMBER(path)[0])), TEL_TYPE(TEL_MEMBER(path)[0])}
 
+// TEL_HAS_TIMESTAMP and TEL_HAS_ADCS_REJECTS are passed by ccsds.py when PVDXos's telemetry.h has those members. On
+// radio-task, the timestamp and boot timestamp moved to the space packet's secondary header, and ADCS gained the
+// rejects block
 static const tel_field_t TEL_FIELDS[] = {
+#ifdef TEL_HAS_TIMESTAMP
     TEL_SCALAR(timestamp),
     TEL_SCALAR(boot_timestamp),
+#endif
     TEL_SCALAR(last_bootloader),
     TEL_SCALAR(magnetometer.revid_register),
     TEL_SCALAR(magnetometer.bist_register),
@@ -350,6 +355,24 @@ static const tel_field_t TEL_FIELDS[] = {
     TEL_SCALAR(adcs.flags),
     TEL_SCALAR(adcs.filter_resets),
     TEL_SCALAR(adcs.tle_epoch_unix_time),
+#ifdef TEL_HAS_ADCS_REJECTS
+    TEL_SCALAR(adcs.rejects.gyro_stuck),
+    TEL_SCALAR(adcs.rejects.gyro_spike),
+    TEL_SCALAR(adcs.rejects.mag_stuck),
+    TEL_SCALAR(adcs.rejects.mag_norm),
+    TEL_SCALAR(adcs.rejects.mag_nan),
+    TEL_SCALAR(adcs.rejects.innovation_gated),
+    TEL_SCALAR(adcs.rejects.null_ptr),
+    TEL_SCALAR(adcs.rejects.bad_dt),
+    TEL_SCALAR(adcs.rejects.pd_rejects_total),
+    TEL_ARRAY(adcs.rejects.pd_failing_mask),
+    TEL_SCALAR(adcs.rejects.tle_accepted),
+    TEL_SCALAR(adcs.rejects.tle_rejected),
+    TEL_SCALAR(adcs.rejects.tle_last_reject),
+    TEL_SCALAR(adcs.rejects.orbit_fail_streak),
+    TEL_SCALAR(adcs.rejects.orbit_fail_reason),
+    TEL_SCALAR(adcs.rejects.gyro_fail_streak),
+#endif
     TEL_ARRAY(command_timestamps),
     TEL_SCALAR(mram.status),
     TEL_SCALAR(mram.reflash_count),
@@ -464,8 +487,10 @@ int ground_telemetry_probe(tel_element_t *out, uint32_t max, int *covered_to) {
 bool ground_telemetry_sample(uint8_t *buf, uint32_t len) {
     static tel_downlink_t d;
     memset(&d, 0, sizeof(d));
+#ifdef TEL_HAS_TIMESTAMP
     d.timestamp = 1800000000u;
     d.boot_timestamp = 1799990000u;
+#endif
     d.last_bootloader = 2;
     d.magnetometer.raw_readings[1] = -123456;
     d.magnetometer.gain_adjusted_readings[2] = -45.5f;

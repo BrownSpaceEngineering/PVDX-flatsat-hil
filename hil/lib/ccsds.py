@@ -29,8 +29,9 @@ PVDX_SOURCES = ["src/ccsds/uslp.c", "src/ccsds/spp.c", "src/tasks/cfdp/uplink_pa
 CFDP_PDU_SOURCE = "src/tasks/cfdp/cfdp_pdu.c"
 PARSER_FUNCTIONS = re.compile(r"^(?:int|void)\s+(cfdp_pdu_\w+_parse|cfdp_data_view_clear_data)\s*\(")
 HOST_SOURCES = ["shim.c", "ground_api.c"]
+# bootloader/src: radio-task's mram_driver.h (included by telemetry.h) includes image_format.h
 INCLUDES = ["src", "src/ccsds", "src/misc/logging", "src/misc/printf", "src/misc/utc", "src/tasks", "src/tasks/cfdp",
-            "src/telemetry"]
+            "src/telemetry", "bootloader/src"]
 CALLSIGN_SIZE = 6
 
 # Headers whose integer macros are exported (a macro whose value isn't a plain integer expression is skipped)
@@ -165,6 +166,19 @@ def _cfdp_parsers():
     return "".join(out)
 
 
+def _telemetry_flags():
+    """Which tel_downlink_t members this PVDXos has, for ground_api.c's field table (the layout differs between main
+    and radio-task)"""
+    text = _strip_comments(_source("src/telemetry/telemetry.h"))
+    top = re.search(r"typedef struct \{([^{}]*)\}\s*tel_downlink_t;", text)
+    flags = []
+    if top and re.search(r"\buint32_t\s+timestamp\s*;", top.group(1)):
+        flags.append("TEL_HAS_TIMESTAMP")
+    if "tel_adcs_rejects_t" in text:
+        flags.append("TEL_HAS_ADCS_REJECTS")
+    return flags
+
+
 def _build():
     missing = [p for p in PVDX_SOURCES + [CFDP_PDU_SOURCE, "src/ccsds/radio_routing.h"] if not os.path.exists(os.path.join(PVDX, p))]
     if missing:
@@ -193,6 +207,7 @@ def _build():
                '-DGIT_BRANCH_NAME="host"', '-DGIT_COMMIT_HASH="host"', '-D__FILENAME__="host"',
                f"-I{gen_dir}", f"-I{os.path.join(HOST_DIR, 'stubs')}"]
         cmd += [f"-I{os.path.join(PVDX, i)}" for i in INCLUDES]
+        cmd += [f"-D{flag}" for flag in _telemetry_flags()]
         cmd += inputs + [os.path.join(gen_dir, "cfdp_parsers.c"), "-o", lib + ".tmp"]
         env = {**os.environ, "TMPDIR": BUILD_DIR}
         result = subprocess.run(cmd, capture_output=True, text=True, env=env)

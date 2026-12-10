@@ -35,9 +35,13 @@ def _value(raw, kind):
     return int.from_bytes(raw, "big", signed=kind == "i")
 
 
-def decode(payload):
+def decode(payload, timestamp=None, boot_timestamp=None):
     """{field: value} for a beacon's payload, an array field as a list, e.g. {"timestamp": 1764000000,
-    "eps.voltage": [7.4, 7.4, 7.4, 7.4], ...}. Raises ValueError if the payload is too short."""
+    "eps.voltage": [7.4, 7.4, 7.4, 7.4], ...}. Raises ValueError if the payload is too short.
+
+    timestamp and boot_timestamp are the beacon packet's secondary header times. On radio-task they are only there
+    (tel_downlink_t lost its own copies), so they fill those fields when the payload has none; a payload that has them
+    keeps its own."""
     payload = bytes(payload)
     if len(payload) < size():
         raise ValueError(f"telemetry payload of {len(payload)} bytes, the serializer fills {size()}")
@@ -48,6 +52,10 @@ def decode(payload):
             out[name] = value
         else:
             out.setdefault(name, []).append(value)
+    if "timestamp" not in out:
+        out["timestamp"] = timestamp or 0
+    if "boot_timestamp" not in out:
+        out["boot_timestamp"] = boot_timestamp or 0
     return out
 
 

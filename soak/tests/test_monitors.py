@@ -27,7 +27,7 @@ def transition(frm, to):
 
 
 def healthy(start, seconds):
-    """A log that keeps the monitors happy: a line a second, the IDLE/heartbeat cycle, a sweep every 5 minutes."""
+    """A log that keeps the monitors happy: a line a second, the IDLE/picture capture cycle, a sweep every 5 minutes."""
     lines = []
     for s in range(int(seconds)):
         t = start + s
@@ -36,9 +36,9 @@ def healthy(start, seconds):
         if cycle == 0:
             lines.append((t, transition("STATE_PEROVSKITE_CAPTURE", "STATE_IDLE")))
         elif cycle == 25:
-            lines.append((t, transition("STATE_IDLE", "STATE_FAKE_HEARTBEAT")))
+            lines.append((t, transition("STATE_IDLE", "STATE_PICTURE_CAPTURE")))
         elif cycle == 30:
-            lines.append((t, transition("STATE_FAKE_HEARTBEAT", "STATE_IDLE")))
+            lines.append((t, transition("STATE_PICTURE_CAPTURE", "STATE_IDLE")))
         elif cycle == 31:
             lines.append((t, transition("STATE_IDLE", "STATE_PEROVSKITE_CAPTURE")))
         elif cycle == 150:

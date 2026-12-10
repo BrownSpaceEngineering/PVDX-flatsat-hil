@@ -297,7 +297,7 @@ class GroundStation(threading.Thread):
         tel = None
         if beacon:
             try:
-                tel = telemetry.decode(f.data)
+                tel = telemetry.decode(f.data, getattr(f, "timestamp", None), getattr(f, "boot_timestamp", None))
                 record["telemetry"] = telemetry.summary(tel)
                 self.telemetry_log.write(json.dumps({"time": report.iso(rx.t), **tel}) + "\n")
             except ValueError as e:
