@@ -1,8 +1,9 @@
 /**
  * buses.c
  *
- * Connects the shared device models (tester/common) to this board's buses: the perovskite board on SERCOM3 (I2C,
- * 0x20 and 0x40), the four fuel gauges on SERCOM1, 5, 4 and 0 (I2C, 0x36 and 0x0B, one per mux channel) and the
+ * Connects the shared device models (tester/common) to this board's buses: the perovskite board on SERCOM2 (I2C,
+ * 0x20 and 0x40), fuel gauges 0, 1 and 3 on SERCOM1, 5 and 0 (I2C, 0x36 and 0x0B, one per mux channel; pack 2 isn't
+ * emulated, see board.h) and the
  * S-band radio on SERCOM6 (I2C, 0x26), all i2c_slave.c, and on SERCOM7 (ASF SPI slave SBAND_SPI, data in on PAD3 =
  * PD11 [D50]). Also measures PVD_CRNT for the perovskite board's follower.
  */
@@ -71,7 +72,7 @@ static const struct {
 } FG_BUSES[MAX17205_PACKS] = {
     {FG0_SERCOM, FG0_SDA, FG0_SCL},
     {FG1_SERCOM, FG1_SDA, FG1_SCL},
-    {FG2_SERCOM, FG2_SDA, FG2_SCL},
+    {NULL, 0, 0}, // Pack 2 isn't emulated (board.h)
     {FG3_SERCOM, FG3_SDA, FG3_SCL},
 };
 
@@ -96,6 +97,9 @@ void buses_init(void) {
     i2c_slave_init(&stxg2_i2c, STXG2_SERCOM, STXG2_SDA, STXG2_SCL, STXG2_ADDR, 0, &STXG2_OPS, NULL);
     max17205_reset();
     for (uint8_t p = 0; p < MAX17205_PACKS; p++) {
+        if (FG_BUSES[p].sercom == NULL) {
+            continue;
+        }
         i2c_slave_init(&fg_i2c[p], FG_BUSES[p].sercom, FG_BUSES[p].sda, FG_BUSES[p].scl, MAX17205_ADDR_LOW, MAX17205_ADDR_HIGH,
                        &FG_OPS, (void *)(uintptr_t)p);
         // The mux channels are pulled up on the flatsat; these weak pull-ups only keep an unwired channel from floating
@@ -115,7 +119,9 @@ void buses_poll(void) {
     i2c_slave_poll(&pmb_i2c);
     i2c_slave_poll(&stxg2_i2c);
     for (uint8_t p = 0; p < MAX17205_PACKS; p++) {
-        i2c_slave_poll(&fg_i2c[p]);
+        if (FG_BUSES[p].sercom != NULL) {
+            i2c_slave_poll(&fg_i2c[p]);
+        }
     }
     stxg2_poll();
     pmb_set_pvd_crnt(analog_in_read_pvd_crnt(analog_out_full_scale()));
@@ -130,7 +136,7 @@ void platform_hold_stxg2_bus(bool hold) {
 }
 
 void platform_hold_fg_bus(uint8_t pack, bool hold) {
-    if (pack < MAX17205_PACKS) {
+    if (pack < MAX17205_PACKS && FG_BUSES[pack].sercom != NULL) {
         i2c_slave_hold_bus(&fg_i2c[pack], hold);
     }
 }

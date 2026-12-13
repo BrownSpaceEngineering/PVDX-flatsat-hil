@@ -46,9 +46,13 @@ INCLUDES := -Isrc -Icommon -I$(RTT) $(addprefix -I,$(ASF_INCLUDES))
 CLOCK_DEFINES := -DCONF_CPU_FREQUENCY=120000000 $(foreach t,0 1,-DCONF_GCLK_TCC$(t)_FREQUENCY=120000000) \
                  $(foreach t,6 7,-DCONF_GCLK_TC$(t)_FREQUENCY=120000000)
 
+# PVDXos pins its RTT control block in a .segger_rtt section of its own linker scripts (SEGGER_RTT_Conf.h); this
+# linker script has none, so the block goes in .bss, where the host finds it by its symbol in tester.elf
+RTT_DEFINES := -DSEGGER_RTT_SECTION='".bss.segger_rtt"'
+
 ARCH := -mthumb -mcpu=cortex-m4 -mfloat-abi=hard -mfpu=fpv4-sp-d16
 CFLAGS := $(ARCH) -std=gnu99 -Os -g3 -ffunction-sections -fdata-sections -Wall -Wextra -Werror \
-          -Wno-unused-parameter -D__SAMD51P20A__ $(CLOCK_DEFINES) $(INCLUDES)
+          -Wno-unused-parameter -D__SAMD51P20A__ $(CLOCK_DEFINES) $(RTT_DEFINES) $(INCLUDES)
 # Third-party sources are built without -Wextra
 LIB_CFLAGS := $(filter-out -Wextra,$(CFLAGS)) -Wno-error=cast-qual
 LDFLAGS := $(ARCH) -Tsamd51p20a_tester.ld -Wl,--gc-sections -Wl,-Map=$(BUILD)/tester.map --specs=nano.specs -lm

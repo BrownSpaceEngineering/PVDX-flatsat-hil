@@ -56,8 +56,8 @@ static const watch_input_t INPUTS[] = {
     {"mtq_z_slp", PINMUX_PC23A_EIC_EXTINT7, 7},   // [D17]
     {"heater1", PINMUX_PB08A_EIC_EXTINT8, 8},     // [A11]
     {"mtq_z_in2", PINMUX_PC07A_EIC_EXTINT9, 9},   // [D47]
-    {"heater2", PINMUX_PA12A_EIC_EXTINT12, 12},   // [D26]
-    {"burn", PINMUX_PA13A_EIC_EXTINT13, 13},      // [D27]
+    {"heater2", PINMUX_PB12A_EIC_EXTINT12, 12},   // [D18] (D26 is the perovskite board's SDA)
+    {"burn", PINMUX_PB13A_EIC_EXTINT13, 13},      // [D19] (D27 is the perovskite board's SCL)
     {"sband_en", PINMUX_PA14A_EIC_EXTINT14, 14},  // [D28]
     {"sband_rst", PINMUX_PA15A_EIC_EXTINT15, 15}, // [D23]
 };

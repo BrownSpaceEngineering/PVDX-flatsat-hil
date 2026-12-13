@@ -17,10 +17,12 @@
 
 #define PINMUX_PIN(pinmux) ((pinmux) >> 16) // The ASF pin number in a PINMUX_ value
 
-// Perovskite board I2C (flatsat I2C_SENSORS): MCP23017 at 0x20 and INA226 at 0x40 on SERCOM3
-#define PMB_SERCOM SERCOM3
-#define PMB_SDA PINMUX_PB20C_SERCOM3_PAD0 // [D20/SDA]
-#define PMB_SCL PINMUX_PB21C_SERCOM3_PAD1 // [D21/SCL]
+// Perovskite board I2C (flatsat I2C_SENSORS): MCP23017 at 0x20 and INA226 at 0x40 on SERCOM2. PA12/PA13 are I2C pads
+// (datasheet table 6-8); on other pins (it was on PB20/PB21 [D20/D21]) the SERCOM takes the ringing on the flatsat's
+// fast edges for clock pulses, and a fifth or so of the flatsat's transfers failed
+#define PMB_SERCOM SERCOM2
+#define PMB_SDA PINMUX_PA12C_SERCOM2_PAD0 // [D26]
+#define PMB_SCL PINMUX_PA13C_SERCOM2_PAD1 // [D27]
 
 // S-band radio control I2C (flatsat I2C_SBAND): STXG2 at 0x26 on SERCOM6
 #define STXG2_SERCOM SERCOM6
@@ -28,16 +30,15 @@
 #define STXG2_SCL PINMUX_PC17C_SERCOM6_PAD1 // [D24/SCL1]
 
 // Fuel gauges (the flatsat's EPS, behind its TCA9546A mux): a MAX17205 target answering 0x36 and 0x0B on each mux
-// channel's bus (SDn/SCn on the flatsat's EPS header)
+// channel's bus (SDn/SCn on the flatsat's EPS header). Pack 2 isn't emulated: its pins (PB12/PB13 [D18/D19]) went to
+// the heater2 and burn wire inputs when the perovskite board took PA12/PA13. Pack 3 is on pins without I2C pads and
+// gets bus errors.
 #define FG0_SERCOM SERCOM1
 #define FG0_SDA PINMUX_PA16C_SERCOM1_PAD0 // [D37]
 #define FG0_SCL PINMUX_PA17C_SERCOM1_PAD1 // [D36]
 #define FG1_SERCOM SERCOM5
 #define FG1_SDA PINMUX_PA23D_SERCOM5_PAD0 // [D30]
 #define FG1_SCL PINMUX_PA22D_SERCOM5_PAD1 // [D31]
-#define FG2_SERCOM SERCOM4
-#define FG2_SDA PINMUX_PB12C_SERCOM4_PAD0 // [D18]
-#define FG2_SCL PINMUX_PB13C_SERCOM4_PAD1 // [D19]
 #define FG3_SERCOM SERCOM0
 #define FG3_SDA PINMUX_PB24C_SERCOM0_PAD0 // [D1]
 #define FG3_SCL PINMUX_PB25C_SERCOM0_PAD1 // [D0]

@@ -99,8 +99,8 @@ the flatsat's 3V3 is).
 
 | From | To | Signal |
 |---|---|---|
-| Flatsat I2C_SENSORS SDA (PD09) | Tester D20/SDA (PB20) | MCP23017 0x20, INA226 0x40 (the flatsat's pull-ups) |
-| Flatsat I2C_SENSORS SCL (PD08) | Tester D21/SCL (PB21) | |
+| Flatsat I2C_SENSORS SDA (PD09) | Tester D26 (PA12) | MCP23017 0x20, INA226 0x40 (the flatsat's pull-ups). An I2C pad: on D20/D21, which aren't, a fifth or so of the transfers failed |
+| Flatsat I2C_SENSORS SCL (PD08) | Tester D27 (PA13) | |
 | Flatsat PVD DAC (PA02) | Tester A7 (PB04) | Pixel voltage: the tester applies the PMB's divider, x 12/33 |
 
 **Emulated fuel gauges**, instead of the EPS's. The flatsat's TCA9546A mux (0x70, on the compute board) stays in
@@ -115,7 +115,7 @@ gauges answered, and skips if it's the other ones.
 |---|---|---|
 | Flatsat SD0 / SC0 (mux channel 0) | Tester D37 (PA16) / D36 (PA17) | Pack 0's gauge, SERCOM1 |
 | Flatsat SD1 / SC1 (mux channel 1) | Tester D30 (PA23) / D31 (PA22) | Pack 1's gauge, SERCOM5 |
-| Flatsat SD2 / SC2 (mux channel 2) | Tester D18 (PB12) / D19 (PB13) | Pack 2's gauge, SERCOM4 |
+| Flatsat SD2 / SC2 (mux channel 2) | not connected | Pack 2 isn't emulated: its pins went to heater2 and burn |
 | Flatsat SD3 / SC3 (mux channel 3) | Tester D1 (PB24) / D0 (PB25) | Pack 3's gauge, SERCOM0 |
 
 ## Wiring: flatsat outputs to tester
@@ -129,8 +129,8 @@ The inputs have pull-downs, so one left unwired reads low.
 | mtq_y_in1 / mtq_y_in2 | PA22 / PA23 | D4 (PC20) / D5 (PC21) |
 | mtq_z_in1 / mtq_z_in2 | PD20 / PD21 | D46 (PC06) / D47 (PC07) |
 | mtq_x_slp / mtq_y_slp / mtq_z_slp | PB30 / PB31 / PC27 | D14 (PB16) / A4 (PC01) / D17 (PC23) |
-| heater1 / heater2 | PC23 / PC24 | A11 (PB08) / D26 (PA12) |
-| burn | PB29 | D27 (PA13) |
+| heater1 / heater2 | PC23 / PC24 | A11 (PB08) / D18 (PB12) |
+| burn | PB29 | D19 (PB13) |
 | sband_en / sband_rst | PC25 / PC26 | D28 (PA14) / D23 (PA15) |
 
 ## Running
