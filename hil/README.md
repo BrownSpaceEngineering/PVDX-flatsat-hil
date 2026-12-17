@@ -159,7 +159,7 @@ can use a J-Link at a time, so stop any GDB server or RTT viewer on either probe
 | `test_state_machine.py` | IDLE, FAKE_HEARTBEAT, IDLE, PEROVSKITE_CAPTURE timing, in eclipse. |
 | `test_fuel_gauges.py` | With the emulated gauges: each pack reads what its own gauge served (catches mux channel mix-ups), the battery level is the lowest pack, the flatsat loads each factory-default gauge with the EPS's configuration (in shadow RAM, never its nonvolatile memory) and leaves an already configured one alone across a reboot. A dead gauge is left out of the level; with none the battery reads full. A low battery takes the state machine to LOW_POWER_IDLE and a recovered one back to IDLE. A gauge holding the bus doesn't stop the flatsat, which reads every pack again once it lets go. |
 | `test_real_devices.py` | Real devices pass their checks (the display has none: it is write-only). The magnetometer reads the Earth's field and the gyro reads still, from the sensor line ADCS logs every ~5 s. With the EPS's gauges wired, they pass their check and report a battery level. |
-| `test_burn.py` | The burn pin stays low once burned. A short-wait build fires exactly one pulse of the logged length, and resumes its wait after a reset. |
+| `test_burn.py` | The burn pin stays low once burned. A short-wait build fires one pulse per firing (BURN_FIRINGS), each of its logged length, and resumes its wait after a reset. |
 | `test_uhf.py` | With a HackRF: UHF beacons are on the air. |
 
 A test during which the flatsat reports dropped log lines (`[!] N log lines dropped`, its RTT buffer was full) fails:

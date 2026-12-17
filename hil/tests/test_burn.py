@@ -1,12 +1,10 @@
 """Burn wire sequence in main.c, with the burn pin recorded by the tester.
 
 The current firmware forces burn_record.burned = true and has the BURN pin writes commented out (both marked
-BEFORE-FLIGHT), so in an ordinary build the pin must stay low. To test the sequence itself, undo those two and build
-with a short wait:
-
-    make dev DEFINES="BURN_SEQUENCE_FIRE_BURN_WIRE BURN_WAIT_MINUTES=2 BURN_ON_FOR_SECONDS=5"
-
-then flash it with `make flash_to_mram`. The wait is saved to MRAM every 60 s, so a reset partway resumes it.
+BEFORE-FLIGHT), so in an ordinary build the pin must stay low. To test the sequence itself, undo those two, define
+BURN_SEQUENCE and BURN_SEQUENCE_FIRE_BURN_WIRE in globals.h, shorten BURN_WAIT_MINUTES (2) and the BURN_ON_SECONDS_*
+in main.c, build with `make dev` and flash it with `make flash_to_mram`. The wait is saved to MRAM every 60 s, so a
+reset partway resumes it. The wire fires BURN_FIRINGS times, each for a time set by the lowest pack's charge.
 """
 
 import re
@@ -31,11 +29,18 @@ def test_burn_pin_stays_low_once_burned(nominal, flatsat, logic):
     capture = pending.wait()
     burned, _ = burn_settings(flatsat, mark)
     if not burned:
-        pytest.skip("this build hasn't burned yet; see test_burn_fires_once")
+        pytest.skip("this build hasn't burned yet; see test_burn_fires_each_time")
     assert capture["burn"].high_time() == 0.0, "the burn pin went high on a board whose burn is recorded as done"
 
 
-def test_burn_fires_once(nominal, flatsat, logic):
+FIRING = r"Burn pin \(PB29\) on for (\d+) s \(firing (\d+) of (\d+)\)"
+BURN_FIRINGS = 3        # BURN_FIRINGS in main.c
+LONGEST_FIRING_S = 30   # The longest of BURN_ON_SECONDS_*
+RETRY_PAUSE_S = 60      # BURN_RETRY_PAUSE_S
+
+
+def test_burn_fires_each_time(nominal, flatsat, logic):
+    """One pulse per firing, each as long as its log line says, and the pin low after the last."""
     mark = flatsat.reset()
     burned, _ = burn_settings(flatsat, mark)
     if burned:
@@ -43,19 +48,23 @@ def test_burn_fires_once(nominal, flatsat, logic):
     wait = flatsat.expect(r"Burn wait: (\d+)/(\d+) s", timeout=90, since=mark)
     remaining_s = int(wait.group(2)) - int(wait.group(1))
 
-    # Recording from before the burn, so the whole pulse (and any second one) is seen; stopped once the burn is done
-    pending = logic.start(["burn"], seconds=remaining_s + 180)
-    on_line = flatsat.expect(r"Burn pin \(PB29\) on for (\d+) s", timeout=remaining_s + 90, since=mark)
-    on_s = int(on_line.group(1))
-    flatsat.expect(r"Burn pin \(PB29\) off; burn recorded in MRAM", timeout=on_s + 10, since=mark)
-    time.sleep(2.0)  # A second pulse right after the first would show here
+    # Recording from before the burn, so every pulse is seen whole; stopped once the burn is recorded
+    burn_s = BURN_FIRINGS * (LONGEST_FIRING_S + RETRY_PAUSE_S)
+    pending = logic.start(["burn"], seconds=remaining_s + 90 + burn_s + 60)
+    flatsat.expect(r"Burn recorded in MRAM", timeout=remaining_s + 90 + burn_s, since=mark)
+    time.sleep(2.0)  # A pulse right after the last would show here
     capture = pending.finish()
 
+    firings = flatsat.find_all(FIRING, mark)
+    assert [int(m.group(2)) for m in firings] == list(range(1, BURN_FIRINGS + 1)), \
+        f"firings logged: {[m.group(0) for m in firings]}"
+    on_s = [int(m.group(1)) for m in firings]
     pulses = capture["burn"].pulses()
     assert capture["burn"].high_time() > 0, \
         "the log says the burn pin is on, but it never went high (BURN writes commented out in main.c?)"
-    assert len(pulses) == 1, f"{len(pulses)} burn pulses: {[(round(t, 2), round(w, 2)) for t, w in pulses]}"
-    assert abs(pulses[0][1] - on_s) <= 0.5, f"the burn pin was high for {pulses[0][1]:.2f} s, not {on_s} s"
+    assert len(pulses) == BURN_FIRINGS, f"{len(pulses)} burn pulses: {[(round(t, 2), round(w, 2)) for t, w in pulses]}"
+    for (_, width), want_s in zip(pulses, on_s):
+        assert abs(width - want_s) <= 0.5, f"the burn pin was high for {width:.2f} s, not {want_s} s"
     assert capture["burn"].levels[-1] == 0, "the burn pin was left high"
 
 
