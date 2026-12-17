@@ -13,6 +13,9 @@ from conftest import NOMINAL_PACKS, set_environment, skip_unless_fuel_gauges
 
 PACK = r"fuel_gauge: pack (\d+) SOC=(-?\d+) m%  Vpack=(-?\d+) mV  I=(-?\d+) mA  T=(-?\d+) mC"
 LEVEL = r"fuel_gauge: battery level (-?\d+)/1000"
+CONFIGURED = r"fuel_gauge: gauge (\d) configured"
+LOADING = r"fuel_gauge: gauge (\d) loading its configuration"
+STATUS_POR = 0x0002
 CYCLE_TIMEOUT_S = 30
 
 
@@ -68,11 +71,37 @@ def test_battery_level_is_the_lowest_pack(nominal_boot):
     assert abs(level - lowest_level(NOMINAL_PACKS)) <= 1, f"battery level {level}/1000"
 
 
-def test_the_flatsat_never_writes_the_gauges(tester_session, nominal_boot):
-    """The driver only reads: writes could reach the gauges' nonvolatile memory, which takes few writes in its life."""
+def gauges_logged(flatsat, pattern, since):
+    """The gauges (1-4) with a log line matching `pattern` after `since`."""
+    return sorted(int(m.group(1)) for m in flatsat.find_all(pattern, since))
+
+
+def test_each_gauge_takes_its_configuration(tester_session, flatsat, nominal_boot):
+    """The tester's gauges start at the factory defaults, so the flatsat loads the EPS's configuration into each one's
+    shadow RAM and restarts it once, then clears its POR flag."""
+    mark, _ = nominal_boot
+    assert gauges_logged(flatsat, LOADING, mark) == [1, 2, 3, 4]
+    assert gauges_logged(flatsat, CONFIGURED, mark) == [1, 2, 3, 4], "a gauge didn't read back its configuration"
+    for pack, state in enumerate(tester_session.fuel_gauges()):
+        assert state["fg_resets"] == 1, f"pack {pack}'s gauge was restarted {state['fg_resets']} times"
+        assert not state["status"] & STATUS_POR, f"pack {pack}'s Status.POR wasn't cleared"
+
+
+def test_the_flatsat_never_writes_nonvolatile_memory(tester_session, nominal_boot):
+    """The configuration goes to shadow RAM only: the nonvolatile memory takes 7 writes in the part's life."""
     for pack, state in enumerate(tester_session.fuel_gauges()):
         assert state["words_read"] > 0, f"pack {pack} was never read"
-        assert state["words_written"] == 0, f"the flatsat wrote {state['words_written']} words to pack {pack}"
+        assert state["nv_writes"] == 0, f"the flatsat sent pack {pack}'s gauge {state['nv_writes']} NV write commands"
+
+
+def test_a_configured_gauge_is_not_restarted(tester_session, flatsat, nominal_boot):
+    """A reboot finds the gauges configured and leaves them alone, so they keep what they've learned."""
+    before = [state["fg_resets"] for state in tester_session.fuel_gauges()]
+    mark = flatsat.boot()
+    read_cycle(flatsat, mark)
+    assert gauges_logged(flatsat, CONFIGURED, mark) == [1, 2, 3, 4]
+    assert not flatsat.find_all(LOADING, mark), "a configured gauge was loaded again"
+    assert [state["fg_resets"] for state in tester_session.fuel_gauges()] == before
 
 
 def test_a_dead_gauge_is_left_out(nominal, flatsat):

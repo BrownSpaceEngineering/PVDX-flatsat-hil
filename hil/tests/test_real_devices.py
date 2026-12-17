@@ -68,3 +68,15 @@ def test_fuel_gauges_report_a_battery_level(tester_session, flatsat, boot_log):
     level = int(match.group(1))
     assert 0 <= level <= 1000
     assert not flatsat.find_all(r"fuel_gauge: no pack read", boot_log), "no fuel gauge answered"
+
+
+def test_real_fuel_gauges_take_their_configuration(tester_session, flatsat, boot_log):
+    """Every gauge that answers holds the EPS's configuration after boot, loaded into it then if it didn't already."""
+    from conftest import skip_unless_fuel_gauges
+
+    skip_unless_fuel_gauges(tester_session, emulated=False)
+    flatsat.expect(r"fuel_gauge: battery level", timeout=30, since=boot_log)  # The task has initialized the gauges
+    answered = sorted(int(m.group(1)) for m in flatsat.find_all(r"fuel_gauge: gauge (\d) DevName=", boot_log))
+    configured = sorted(int(m.group(1)) for m in flatsat.find_all(r"fuel_gauge: gauge (\d) configured", boot_log))
+    assert answered, "no fuel gauge answered"
+    assert configured == answered, f"gauges {sorted(set(answered) - set(configured))} didn't take their configuration"
