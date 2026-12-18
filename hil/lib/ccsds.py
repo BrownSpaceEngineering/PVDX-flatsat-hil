@@ -339,11 +339,13 @@ def parse_uplink(data):
 
 
 def uplink_callsign():
-    """UPLINK_CALLSIGN from src/tasks/cfdp/uplink_parse.h: the callsign an uplink file must start with."""
-    match = re.search(r'#define\s+UPLINK_CALLSIGN\s+"([^"]*)"', _source("src/tasks/cfdp/uplink_parse.h"))
-    if not match:
-        raise RuntimeError("no UPLINK_CALLSIGN in uplink_parse.h; its format changed")
-    return match.group(1).encode()
+    """The callsign an uplink file must start with: GROUND_CALLSIGN in src/globals.h, or on older PVDXos branches
+    UPLINK_CALLSIGN in src/tasks/cfdp/uplink_parse.h."""
+    for path, name in (("src/globals.h", "GROUND_CALLSIGN"), ("src/tasks/cfdp/uplink_parse.h", "UPLINK_CALLSIGN")):
+        match = re.search(r'#define\s+' + name + r'\s+"([^"]*)"', _source(path))
+        if match:
+            return match.group(1).encode()
+    raise RuntimeError("no GROUND_CALLSIGN in globals.h or UPLINK_CALLSIGN in uplink_parse.h; their format changed")
 
 
 # ---------- CFDP PDUs, through PVDXos's parsers (cfdp_pdu.c) ----------
